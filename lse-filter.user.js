@@ -1,10 +1,11 @@
 // ==UserScript==
 // @name         lse.co.uk - Remove Share Chat Filtered Messages
 // @namespace    http://tampermonkey.net/
-// @version      0.2.8
+// @version      0.3.0
 // @description  Removes every annoying div/ul class
 // @author       Tom Matthews
 // @include      https://www.lse.co.uk/*
+// @include      https://www.theguardian.com/*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=lse.co.uk
 // @downloadURL  https://raw.githubusercontent.com/tomtastic/userscripts/refs/heads/main/lse-filter.user.js
 // @updateURL    https://raw.githubusercontent.com/tomtastic/userscripts/refs/heads/main/lse-filter.user.js
@@ -19,20 +20,25 @@
     // We ditch a bunch of advertising, because we can
     const classesToRemove = [
         // Add more classes here if needed
-        'share-chat-filtered-message',
-        'sp-nav-sponsorship-ad',
-        'sp-nav-mobile-leaderboard-ad',
-        'message-overlay',
-        'social-bar',
-        'sp-main-info__delayed-upsell',
-        'media__flex-container',
-        'sp-incontent-ad',
+        'ad-slot-container',
         'banner-ads',
+        'dianomi_context',
+        'footer__column--offer',
+        'footer__disclaimer',
         'header__ad-container',
         'header__logo',
+        'js-ad-slot',
+        'media__flex-container',
+        'message-overlay',
+        'notice-bar',
         'placement-col',
-        'footer__column--offer',
-        'footer__disclaimer'
+        'share-chat-filtered-message',
+        'social-bar',
+        'sp-incontent-ad',
+        'sp-main-info__delayed-upsell',
+        'sp-nav-mobile-leaderboard-ad',
+        'sp-nav-sponsorship-ad',
+        'top-banner-ad-container'
     ];
     const UlToRemove = [
         // Add more ul here if needed
