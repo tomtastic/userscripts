@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         lse.co.uk - Remove Share Chat Filtered Messages
 // @namespace    http://tampermonkey.net/
-// @version      0.3.0
-// @description  Removes every annoying div/ul class
+// @version      0.3.1
+// @description  Removes unwanted elements and LSE floating video adverts, and repairs stale consent scroll locks
 // @author       Tom Matthews
 // @include      https://www.lse.co.uk/*
 // @include      https://www.theguardian.com/*
@@ -15,6 +15,8 @@
 
 (function() {
     'use strict';
+
+    const isLse = location.hostname === 'www.lse.co.uk';
 
     // List of classes to remove from divs
     // We ditch a bunch of advertising, because we can
@@ -51,11 +53,57 @@
     const idsToRemove = [
         'upsell-premium-popup'
     ];
+    const videoAdSelector = '.viously-container-mobile, .viously-ui-container.viously-sticked';
+    const consentContainerSelector = '[id^="sp_message_container_"]';
+    const videoStyleId = 'lse-filter-video-style';
+
+    const removeVideoAds = () => {
+        if (!isLse) return;
+
+        // Hide the LSE video placement before it paints, including a detached sticky player.
+        const styleParent = document.head || document.documentElement;
+        if (styleParent && !document.getElementById(videoStyleId)) {
+            const style = document.createElement('style');
+            style.id = videoStyleId;
+            style.textContent = `${videoAdSelector} { display: none !important; }`;
+            styleParent.appendChild(style);
+        }
+        document.querySelectorAll(videoAdSelector).forEach((element) => {
+            element.querySelectorAll('video, audio').forEach((media) => media.pause());
+            // Removing the iframe also stops playback inside the player.
+            element.remove();
+        });
+    };
+
+    const restoreLseScrolling = () => {
+        const root = document.documentElement;
+        if (!isLse || !root?.classList.contains('sp-message-open')) return;
+
+        // Content blockers can hide Sourcepoint's dialog but leave its viewport/fixed-body lock.
+        // Keep the lock while a real consent dialog is visible.
+        const visibleConsent = [...document.querySelectorAll(consentContainerSelector)].some((element) => {
+            const style = getComputedStyle(element);
+            return style.display !== 'none' && style.visibility !== 'hidden' &&
+                style.visibility !== 'collapse' &&
+                [...element.getClientRects()].some((rect) => rect.width > 0 && rect.height > 0);
+        });
+        if (visibleConsent) return;
+
+        const bodyWasFixed = document.body && getComputedStyle(document.body).position === 'fixed';
+        const previousScrollY = Number.parseFloat(root.getAttribute('data-previous-scroll-y'));
+        root.classList.remove('sp-message-open');
+        // Sourcepoint stores the negative body offset. Do not jump if another blocker
+        // has already restored the body to normal flow.
+        if (bodyWasFixed && getComputedStyle(document.body).position !== 'fixed' &&
+            Number.isFinite(previousScrollY)) {
+            window.scrollTo(window.scrollX, Math.max(0, -previousScrollY));
+        }
+    };
     // Stop the delayed premium upsell before LSE's inline popup script can use its counters.
     const suppressPremiumUpsell = () => {
         try {
             premiumUpsellKeys.forEach((key) => {
-                localStorage.setItem(key, '0');
+                if (localStorage.getItem(key) !== '0') localStorage.setItem(key, '0');
             });
         } catch (error) {
             console.log('Could not reset LSE premium upsell counters', error);
@@ -89,31 +137,43 @@
             }
         });
     };
-    // Run immediately and also when DOM changes
-    const observer = new MutationObserver(() => {
+    const filterPage = () => {
         suppressPremiumUpsell();
         removeClassFilter();
         removeUlFilter();
         removeIdFilter();
+        removeVideoAds();
+        restoreLseScrolling();
+    };
+
+    const observer = new MutationObserver((mutations) => {
+        if (mutations.some((mutation) => mutation.type === 'childList')) {
+            filterPage();
+            return;
+        }
+        // Ignore unrelated style/class churn from charts and dark-mode extensions.
+        if (mutations.some(({ target }) => target.matches(videoAdSelector))) removeVideoAds();
+        if (mutations.some(({ target }) => target === document.documentElement ||
+            target.matches(consentContainerSelector))) restoreLseScrolling();
     });
 
-    suppressPremiumUpsell();
+    // Observe the document immediately: this also works if Tampermonkey starts after DOMContentLoaded.
+    const observerOptions = { childList: true, subtree: true };
+    if (isLse) {
+        observerOptions.attributes = true;
+        observerOptions.attributeFilter = ['class', 'style', 'hidden'];
+    }
+    observer.observe(document, observerOptions);
+    filterPage();
+    document.addEventListener('DOMContentLoaded', filterPage, { once: true });
+    window.addEventListener('pageshow', filterPage);
 
-    // Start observing when DOM is ready
-    document.addEventListener('DOMContentLoaded', () => {
-        suppressPremiumUpsell();
-        removeClassFilter();
-        removeUlFilter();
-        removeIdFilter();
-        observer.observe(document.body, { childList: true, subtree: true });
-    });
-
-    // Try to run early in case the element is already present
-    if (document.readyState !== 'loading') {
-        suppressPremiumUpsell();
-        removeClassFilter();
-        removeUlFilter();
-        removeIdFilter();
+    // Safari content-blocker styles can take effect without a page DOM mutation.
+    // Check that specific lock periodically while the page is visible.
+    if (isLse) {
+        window.setInterval(() => {
+            if (!document.hidden) restoreLseScrolling();
+        }, 1000);
     }
 
 })();
