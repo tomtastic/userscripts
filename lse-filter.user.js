@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         lse.co.uk - Remove Share Chat Filtered Messages
 // @namespace    http://tampermonkey.net/
-// @version      0.3.1
-// @description  Removes unwanted elements and LSE floating video adverts, and repairs stale consent scroll locks
+// @version      0.3.2
+// @description  Removes unwanted elements and LSE floating video adverts, hides LSE cookie popups, and repairs consent scroll locks
 // @author       Tom Matthews
 // @include      https://www.lse.co.uk/*
 // @include      https://www.theguardian.com/*
@@ -56,6 +56,21 @@
     const videoAdSelector = '.viously-container-mobile, .viously-ui-container.viously-sticked';
     const consentContainerSelector = '[id^="sp_message_container_"]';
     const videoStyleId = 'lse-filter-video-style';
+    const consentStyleId = 'lse-filter-consent-style';
+
+    const hideLseConsent = () => {
+        if (!isLse) return;
+
+        const styleParent = document.head || document.documentElement;
+        if (!styleParent || document.getElementById(consentStyleId)) return;
+
+        // Hide Sourcepoint's outer container, including its iframe and backdrop.
+        // Persistent CSS also catches dialogs inserted later, without submitting consent.
+        const style = document.createElement('style');
+        style.id = consentStyleId;
+        style.textContent = `${consentContainerSelector} { display: none !important; }`;
+        styleParent.appendChild(style);
+    };
 
     const removeVideoAds = () => {
         if (!isLse) return;
@@ -79,7 +94,7 @@
         const root = document.documentElement;
         if (!isLse || !root?.classList.contains('sp-message-open')) return;
 
-        // Content blockers can hide Sourcepoint's dialog but leave its viewport/fixed-body lock.
+        // Hiding Sourcepoint's dialog can leave its viewport/fixed-body lock.
         // Keep the lock while a real consent dialog is visible.
         const visibleConsent = [...document.querySelectorAll(consentContainerSelector)].some((element) => {
             const style = getComputedStyle(element);
@@ -143,6 +158,7 @@
         removeUlFilter();
         removeIdFilter();
         removeVideoAds();
+        hideLseConsent();
         restoreLseScrolling();
     };
 
