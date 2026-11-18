@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         lse.co.uk - Remove Share Chat Filtered Messages
 // @namespace    http://tampermonkey.net/
-// @version      0.3.4
+// @version      0.3.5
 // @description  Removes unwanted elements and LSE floating video adverts, hides LSE cookie popups, and repairs consent scroll locks
 // @author       Tom Matthews
 // @include      https://www.lse.co.uk/*
@@ -171,6 +171,7 @@
     const filterPage = () => {
         suppressPremiumUpsell();
         removeClassFilter();
+        removeHFilter();
         removeUlFilter();
         removeIdFilter();
         removeVideoAds();
