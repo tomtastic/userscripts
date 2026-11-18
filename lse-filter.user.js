@@ -44,7 +44,7 @@
         'news__grid',
         'link_container'
     ];
-    const HToRemove = [
+    const H3ToRemove = [
         // Add more h here if needed
         'sp-user-info-title',
         'share-chat__title'
@@ -150,12 +150,12 @@
             });
         });
     };
-    const removeHFilter = () => {
-        HToRemove.forEach(className => {
-            const elements = document.querySelectorAll(`h.${className}`);
+    const removeH3Filter = () => {
+        H3ToRemove.forEach(className => {
+            const elements = document.querySelectorAll(`h3.${className}`);
             elements.forEach((element) => {
                 element.remove();
-                console.log(`Removed an h with class: ${className}`);
+                console.log(`Removed an h3 with class: ${className}`);
             });
         });
     };
@@ -171,7 +171,7 @@
     const filterPage = () => {
         suppressPremiumUpsell();
         removeClassFilter();
-        removeHFilter();
+        removeH3Filter();
         removeUlFilter();
         removeIdFilter();
         removeVideoAds();
